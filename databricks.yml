@@ -1,0 +1,104 @@
+# UK LM Insurance — event-driven medallion pipeline, one Databricks workspace per environment.
+#
+#   Parquet lands in  uk_insure_raw_<env>.landing.files      (UC volume)
+#   file arrival   →  Lakeflow pipeline
+#                      uk_insure_raw_<env>.bronze.*          raw, as landed + lineage
+#                      uk_insure_refined_<env>.silver.*      cleansed, conformed, SCD2 history
+#                      uk_insure_consumption_<env>.marts.*   business marts for BI
+#
+# Workspace per environment
+# -------------------------
+# Each target is its own workspace (in a real estate: its own AWS account). The host is NOT
+# hard-coded here — CI reads DATABRICKS_HOST from the matching GitHub Environment, so the
+# same bundle deploys anywhere. Locally: `databricks bundle deploy -t sit -p sit-profile`.
+#
+# The env suffix on every catalog keeps names unique on a shared regional metastore, and
+# workspace-catalog binding (see docs/architecture.md) stops one environment reading another's data.
+
+bundle:
+  name: uk-lm-insurance
+
+include:
+  - resources/*.yml
+
+variables:
+  env:
+    description: Environment suffix used in every catalog name
+  raw_catalog:
+    description: Raw layer catalog
+  refined_catalog:
+    description: Refined layer catalog
+  consumption_catalog:
+    description: Consumption layer catalog
+  sample_batch_size:
+    description: Rows per entity the file simulator drops in one batch
+    default: "500"
+  trigger_status:
+    description: UNPAUSED to react to file arrivals, PAUSED to ignore them
+    default: UNPAUSED
+
+workspace:
+  root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+
+permissions:
+  - level: CAN_MANAGE
+    user_name: ${workspace.current_user.userName}
+
+targets:
+
+  dev:
+    mode: development
+    default: true
+    # workspace:
+    #   host: https://<dev-workspace>.cloud.databricks.com      # dev AWS account
+    presets:
+      trigger_pause_status: UNPAUSED     # dev mode pauses triggers by default; we want files to fire
+    variables:
+      env: dev
+      raw_catalog: uk_insure_raw_dev
+      refined_catalog: uk_insure_refined_dev
+      consumption_catalog: uk_insure_consumption_dev
+      sample_batch_size: "200"
+
+  test:
+    # workspace:
+    #   host: https://<test-workspace>.cloud.databricks.com     # test AWS account
+    presets:
+      name_prefix: "[TEST] "
+      tags:
+        environment: test
+    variables:
+      env: test
+      raw_catalog: uk_insure_raw_test
+      refined_catalog: uk_insure_refined_test
+      consumption_catalog: uk_insure_consumption_test
+
+  sit:
+    # workspace:
+    #   host: https://<sit-workspace>.cloud.databricks.com      # sit AWS account
+    presets:
+      name_prefix: "[SIT] "
+      tags:
+        environment: sit
+    variables:
+      env: sit
+      raw_catalog: uk_insure_raw_sit
+      refined_catalog: uk_insure_refined_sit
+      consumption_catalog: uk_insure_consumption_sit
+
+  prod:
+    mode: production
+    # workspace:
+    #   host: https://<prod-workspace>.cloud.databricks.com     # prod AWS account
+    # run_as:
+    #   service_principal_name: <prod-deployer-sp-application-id>
+    presets:
+      name_prefix: "[PROD] "
+      tags:
+        environment: prod
+    variables:
+      env: prod
+      raw_catalog: uk_insure_raw_prod
+      refined_catalog: uk_insure_refined_prod
+      consumption_catalog: uk_insure_consumption_prod
+      sample_batch_size: "2000"
