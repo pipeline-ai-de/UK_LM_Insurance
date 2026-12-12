@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    smoke_checks:
+      name: uk_insure_smoke_checks
+      description: Assert every layer has data and bad rows were quarantined — run by CI after a deploy.
+      parameters:
+        - name: raw_catalog
+          default: ${var.raw_catalog}
+        - name: refined_catalog
+          default: ${var.refined_catalog}
+        - name: consumption_catalog
+          default: ${var.consumption_catalog}
+      tasks:
+        - task_key: check_layers
+          notebook_task:
+            notebook_path: ../src/checks/smoke_checks.py

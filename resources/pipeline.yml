@@ -1,0 +1,29 @@
+# One Lakeflow pipeline per environment, writing to all three catalogs
+# (default publishing mode lets a single pipeline publish to multiple catalogs and schemas).
+
+resources:
+  pipelines:
+    insure_medallion:
+      name: uk_insure_medallion_${var.env}
+      # Default location — also where the pipeline's event log lives
+      catalog: ${var.refined_catalog}
+      schema: silver
+      serverless: true
+      channel: CURRENT
+      continuous: false          # triggered by file arrival (see ingest_job.yml), not always-on
+      photon: true
+
+      configuration:
+        env: ${var.env}
+        raw_catalog: ${var.raw_catalog}
+        refined_catalog: ${var.refined_catalog}
+        consumption_catalog: ${var.consumption_catalog}
+        landing_path: /Volumes/${var.raw_catalog}/landing/files
+
+      libraries:
+        - file:
+            path: ../src/pipeline/raw_bronze.py
+        - file:
+            path: ../src/pipeline/refined_silver.py
+        - file:
+            path: ../src/pipeline/consumption_marts.py

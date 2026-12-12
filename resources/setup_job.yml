@@ -1,0 +1,22 @@
+# Idempotent platform setup for one environment: catalogs, schemas, landing volume, folders.
+# CI runs it after every deploy; running it twice changes nothing.
+
+resources:
+  jobs:
+    setup_platform:
+      name: uk_insure_setup_platform
+      description: Create the raw / refined / consumption catalogs, schemas and landing volume for ${var.env}.
+      max_concurrent_runs: 1
+      parameters:
+        - name: env
+          default: ${var.env}
+        - name: raw_catalog
+          default: ${var.raw_catalog}
+        - name: refined_catalog
+          default: ${var.refined_catalog}
+        - name: consumption_catalog
+          default: ${var.consumption_catalog}
+      tasks:
+        - task_key: create_catalogs_and_volume
+          notebook_task:
+            notebook_path: ../src/setup/create_catalogs.py

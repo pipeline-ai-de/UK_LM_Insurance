@@ -1,0 +1,20 @@
+# Stands in for the upstream policy-admin and claims systems: drops a batch of Parquet files
+# into the landing volume. In a real estate this job doesn't exist — files arrive from the source.
+
+resources:
+  jobs:
+    simulate_source_files:
+      name: uk_insure_simulate_source_files
+      description: Write a batch of sample customer, policy and claim Parquet files into the landing volume.
+      max_concurrent_runs: 1
+      parameters:
+        - name: raw_catalog
+          default: ${var.raw_catalog}
+        - name: batch_size
+          default: ${var.sample_batch_size}
+        - name: scenario
+          default: normal          # normal | late_claims | bad_records | policy_changes
+      tasks:
+        - task_key: drop_files
+          notebook_task:
+            notebook_path: ../src/simulator/drop_sample_files.py
